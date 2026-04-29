@@ -1,11 +1,79 @@
-import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
+import * as Location from "expo-location";
+import React, { useState } from "react";
+import { Button, Dimensions, StyleSheet, Text, View } from "react-native";
+import MapView, { Marker, Region, UrlTile } from "react-native-maps";
+
+type Coordinates = {
+  latitude: number;
+  longitude: number;
+};
+
+// Mendapatkan tinggi layar untuk ukuran peta yang responsif
+const { height } = Dimensions.get("window");
 
 export default function App() {
+  const [location, setLocation] = useState<Coordinates | null>(null);
+
+  // Fungsi async untuk mendapatkan lokasi pengguna saat ini
+  const getLocation = async (): Promise<void> => {
+    const { status } = await Location.requestForegroundPermissionsAsync();
+    if (status !== "granted") {
+      alert("Permission denied! Please allow location access.");
+      return;
+    }
+
+    const loc = await Location.getCurrentPositionAsync({});
+    setLocation({
+      latitude: loc.coords.latitude,
+      longitude: loc.coords.longitude,
+    });
+  };
+
+  // Menentukan region peta berdasarkan lokasi pengguna
+  const region: Region | undefined = location
+    ? {
+        latitude: location.latitude,
+        longitude: location.longitude,
+        latitudeDelta: 0.01,
+        longitudeDelta: 0.01,
+      }
+    : undefined;
+
   return (
     <View style={styles.container}>
-      <Text>Open up App.tsx to start working on your app!</Text>
-      <StatusBar style="auto" />
+      {!location ? (
+        <View style={styles.center}>
+          <Button title="Get Geo Location" onPress={getLocation} />
+        </View>
+      ) : (
+        <>
+          <MapView 
+            style={styles.map} 
+            initialRegion={region}
+            // FITUR TUGAS: Mengubah posisi dengan tap/menekan pada peta
+            onPress={(e: any) => setLocation(e.nativeEvent.coordinate)}
+          >
+            {/* OpenStreetMap Tile */}
+            <UrlTile urlTemplate="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" maximumZ={19} />
+            
+            {/* Marker */}
+            <Marker 
+              coordinate={location} 
+              title="My Location"
+              // FITUR TUGAS: Membuat marker bisa di-drag
+              draggable 
+              // FITUR TUGAS: Mengubah posisi setelah marker digeser
+              onDragEnd={(e: any) => setLocation(e.nativeEvent.coordinate)}
+            />
+          </MapView>
+          
+          <View style={styles.info}>
+            <Text>Latitude: {location.latitude}</Text>
+            <Text>Longitude: {location.longitude}</Text>
+            <Button title="Refresh Location" onPress={getLocation} />
+          </View>
+        </>
+      )}
     </View>
   );
 }
@@ -13,8 +81,19 @@ export default function App() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
+  },
+  center: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  map: {
+    height: height * 0.5,
+    width: "100%",
+  },
+  info: {
+    flex: 1,
+    padding: 16,
+    backgroundColor: "#fff",
   },
 });
